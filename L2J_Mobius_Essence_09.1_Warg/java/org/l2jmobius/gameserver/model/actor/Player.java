@@ -1080,6 +1080,7 @@ public class Player extends Playable
 	private volatile long _lastAssistToggleTime = 0;
 	private volatile Player _lastClickedPartyMember = null;
 	private volatile long _lastPartyMemberClickTime = 0;
+	private volatile long _lastSelfClickTime = 0;
 
 	private ScheduledFuture<?> _timedHuntingZoneTask = null;
 	
@@ -18630,5 +18631,32 @@ public class Player extends Playable
 	{
 		_lastClickedPartyMember = null;
 		_lastPartyMemberClickTime = 0;
+	}
+
+	/**
+	 * Records a self-click for double-click detection.
+	 */
+	public void recordSelfClick()
+	{
+		_lastSelfClickTime = System.currentTimeMillis();
+	}
+
+	/**
+	 * Checks if this is a double-click on self within the time window.
+	 * @param maxDelayMs maximum milliseconds between clicks to count as double-click
+	 * @return true if this is a double-click on self
+	 */
+	public boolean isDoubleClickOnSelf(long maxDelayMs)
+	{
+		final long timeSinceLastClick = System.currentTimeMillis() - _lastSelfClickTime;
+		return timeSinceLastClick <= maxDelayMs;
+	}
+
+	/**
+	 * Clears the self-click tracking.
+	 */
+	public void clearSelfClick()
+	{
+		_lastSelfClickTime = 0;
 	}
 }

@@ -21,6 +21,7 @@
 package org.l2jmobius.gameserver.network.clientpackets;
 
 import org.l2jmobius.gameserver.config.NpcConfig;
+import org.l2jmobius.gameserver.model.Location;
 import org.l2jmobius.gameserver.model.World;
 import org.l2jmobius.gameserver.model.WorldObject;
 import org.l2jmobius.gameserver.model.actor.Player;
@@ -204,6 +205,38 @@ public class Action extends ClientPacket
 				{
 					// First click - record it and let normal action proceed
 					player.recordPartyMemberClick(clickedPlayer);
+				}
+			}
+
+			// RETURN-TO-START TOGGLE LOGIC - Double-click on self within 1.5s to toggle
+			if (clickedPlayer == player)
+			{
+				final boolean isDoubleClick = player.isDoubleClickOnSelf(1500);
+
+				if (isDoubleClick)
+				{
+					// Toggle return-to-start preference
+					final boolean newState = player.getAutoPlaySettings().toggleReturnToStartEnabled();
+
+					// When toggling ON, set current position as starting point
+					if (newState)
+					{
+						final Location startLoc = new Location(player);
+						player.getAutoPlaySettings().setStartLocation(startLoc);
+						player.sendPacket(new ExShowScreenMessage("Return to Start: ON", 2000));
+					}
+					else
+					{
+						player.sendPacket(new ExShowScreenMessage("Return to Start: OFF", 2000));
+					}
+
+					player.clearSelfClick();
+					return;
+				}
+				else
+				{
+					// First click - record it and let normal action proceed
+					player.recordSelfClick();
 				}
 			}
 		}

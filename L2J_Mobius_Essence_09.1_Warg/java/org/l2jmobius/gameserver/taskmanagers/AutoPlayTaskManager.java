@@ -43,6 +43,7 @@ import org.l2jmobius.gameserver.model.item.Weapon;
 import org.l2jmobius.gameserver.model.item.instance.Item;
 import org.l2jmobius.gameserver.model.skill.Skill;
 import org.l2jmobius.gameserver.model.zone.ZoneId;
+import org.l2jmobius.gameserver.network.serverpackets.ExShowScreenMessage;
 import org.l2jmobius.gameserver.network.serverpackets.autoplay.ExAutoPlayDoMacro;
 import org.l2jmobius.gameserver.util.LocationUtil;
 
@@ -93,13 +94,13 @@ public class AutoPlayTaskManager
 					continue PLAY;
 				}
 
-				// Return mode: check if player is returning to starting location
-				if ((GeneralConfig.AUTO_PLAY_MAX_DISTANCE_FROM_START > 0) && player.getAutoPlaySettings().hasStartLocation() && player.getAutoPlaySettings().isReturningToStart())
+				// Return mode: check if player is returning to starting location (only if preference enabled)
+				if ((PlayerConfig.AUTO_PLAY_MAX_DISTANCE_FROM_START > 0) && player.getAutoPlaySettings().isReturnToStartEnabled() && player.getAutoPlaySettings().hasStartLocation() && player.getAutoPlaySettings().isReturningToStart())
 				{
 					final double distanceFromStart = player.calculateDistance2D(player.getAutoPlaySettings().getStartLocation());
 
 					// Determine target distance for arrival check
-					final int targetDistance = (GeneralConfig.AUTO_PLAY_MIN_DISTANCE_FROM_START > 0) ? GeneralConfig.AUTO_PLAY_MIN_DISTANCE_FROM_START : GeneralConfig.AUTO_PLAY_MAX_DISTANCE_FROM_START;
+					final int targetDistance = (PlayerConfig.AUTO_PLAY_MIN_DISTANCE_FROM_START > 0) ? PlayerConfig.AUTO_PLAY_MIN_DISTANCE_FROM_START : PlayerConfig.AUTO_PLAY_MAX_DISTANCE_FROM_START;
 
 					// Check if player has arrived back at starting area
 					if (distanceFromStart <= targetDistance)
@@ -158,20 +159,12 @@ public class AutoPlayTaskManager
 							}
 						}
 
-						// Check distance on monster kill
-						if (creature.isMonster() && creature.isDead() && (GeneralConfig.AUTO_PLAY_MAX_DISTANCE_FROM_START > 0) && player.getAutoPlaySettings().hasStartLocation() && !player.getAutoPlaySettings().isReturningToStart())
+						// Check distance on monster kill (only if preference enabled)
+						if (creature.isMonster() && creature.isDead() && (PlayerConfig.AUTO_PLAY_MAX_DISTANCE_FROM_START > 0) && player.getAutoPlaySettings().isReturnToStartEnabled() && player.getAutoPlaySettings().hasStartLocation() && !player.getAutoPlaySettings().isReturningToStart())
 						{
-							// STAGE 3: Update starting point if party assist is active
-							if (player.isPartyAssisting() && (player.getAssistTarget() != null))
-							{
-								final Player assistTarget = player.getAssistTarget();
-								final Location newStartLocation = new Location(assistTarget);
-								player.getAutoPlaySettings().setStartLocation(newStartLocation);
-							}
-
 							final double distanceFromStart = player.calculateDistance2D(player.getAutoPlaySettings().getStartLocation());
 
-							if (distanceFromStart > GeneralConfig.AUTO_PLAY_MAX_DISTANCE_FROM_START)
+							if (distanceFromStart > PlayerConfig.AUTO_PLAY_MAX_DISTANCE_FROM_START)
 							{
 								// Monster killed too far from start - trigger RETURN MODE
 								player.getAutoPlaySettings().setReturningToStart(true);
@@ -438,11 +431,15 @@ public class AutoPlayTaskManager
 
 		player.setAutoPlaying(true);
 
-		// Store starting location if not already set
-		if (!player.getAutoPlaySettings().hasStartLocation())
+		// Always set starting location to current position when auto-play starts
+		final Location startLoc = new Location(player);
+		player.getAutoPlaySettings().setStartLocation(startLoc);
+
+		// Show current return-to-start status when auto-play starts
+		if (PlayerConfig.AUTO_PLAY_MAX_DISTANCE_FROM_START > 0)
 		{
-			final Location startLoc = new Location(player);
-			player.getAutoPlaySettings().setStartLocation(startLoc);
+			final String status = player.getAutoPlaySettings().isReturnToStartEnabled() ? "Return to Start: ON" : "Return to Start: OFF";
+			player.sendPacket(new ExShowScreenMessage(status, 2000));
 		}
 
 		for (Set<Player> pool : POOLS)

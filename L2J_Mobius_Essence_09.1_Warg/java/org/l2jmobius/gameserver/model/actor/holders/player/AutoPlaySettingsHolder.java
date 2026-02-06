@@ -23,6 +23,7 @@ package org.l2jmobius.gameserver.model.actor.holders.player;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.l2jmobius.gameserver.config.PlayerConfig;
 import org.l2jmobius.gameserver.model.Location;
 
 /**
@@ -39,9 +40,12 @@ public class AutoPlaySettingsHolder
 	private final AtomicInteger _autoPetPotionPercent = new AtomicInteger();
 	private volatile Location _startLocation = null;
 	private final AtomicBoolean _returningToStart = new AtomicBoolean();
+	private final AtomicBoolean _returnToStartEnabled = new AtomicBoolean();
 
 	public AutoPlaySettingsHolder()
 	{
+		// Initialize return-to-start preference from config default
+		_returnToStartEnabled.set(PlayerConfig.AUTO_PLAY_DEFAULT_RETURN_ENABLED);
 	}
 	
 	public int getOptions()
@@ -142,5 +146,27 @@ public class AutoPlaySettingsHolder
 	public boolean isReturningToStart()
 	{
 		return _returningToStart.get();
+	}
+
+	public boolean isReturnToStartEnabled()
+	{
+		return _returnToStartEnabled.get();
+	}
+
+	public void setReturnToStartEnabled(boolean enabled)
+	{
+		_returnToStartEnabled.set(enabled);
+	}
+
+	public boolean toggleReturnToStartEnabled()
+	{
+		final boolean newValue = !_returnToStartEnabled.get();
+		_returnToStartEnabled.set(newValue);
+		return newValue;
+	}
+
+	public void resetReturnToStartEnabled()
+	{
+		_returnToStartEnabled.set(PlayerConfig.AUTO_PLAY_DEFAULT_RETURN_ENABLED);
 	}
 }

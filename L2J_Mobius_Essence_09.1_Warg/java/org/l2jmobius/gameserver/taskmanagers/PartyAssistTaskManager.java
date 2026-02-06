@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 
 import org.l2jmobius.commons.threads.ThreadPool;
+import org.l2jmobius.gameserver.model.Location;
 import org.l2jmobius.gameserver.model.WorldObject;
 import org.l2jmobius.gameserver.model.actor.Player;
 import org.l2jmobius.gameserver.model.groups.Party;
@@ -157,6 +158,12 @@ public class PartyAssistTaskManager implements Runnable
 			{
 				player.setTarget(assistTargetTarget);
 			}
+		}
+
+		// Update starting point to assist target's position (for return-to-start feature)
+		if (player.getAutoPlaySettings().hasStartLocation())
+		{
+			player.getAutoPlaySettings().setStartLocation(new Location(assistTarget));
 		}
 	}
 

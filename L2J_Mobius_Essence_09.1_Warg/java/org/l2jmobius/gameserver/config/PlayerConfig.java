@@ -241,7 +241,10 @@ public class PlayerConfig
 	public static int PLAYER_MOVEMENT_BLOCK_TIME;
 	public static int ABILITY_MAX_POINTS;
 	public static long ABILITY_POINTS_RESET_ADENA;
-	
+	public static boolean AUTO_PLAY_DEFAULT_RETURN_ENABLED;
+	public static int AUTO_PLAY_MAX_DISTANCE_FROM_START;
+	public static int AUTO_PLAY_MIN_DISTANCE_FROM_START;
+
 	public static void load()
 	{
 		final ConfigReader config = new ConfigReader(PLAYER_CONFIG_FILE);
@@ -629,5 +632,10 @@ public class PlayerConfig
 		PLAYER_MOVEMENT_BLOCK_TIME = config.getInt("NpcTalkBlockingTime", 0) * 1000;
 		ABILITY_MAX_POINTS = config.getInt("AbilityMaxPoints", 16);
 		ABILITY_POINTS_RESET_ADENA = config.getLong("AbilityPointsResetAdena", 10_000_000);
+
+		// Auto Play Settings
+		AUTO_PLAY_DEFAULT_RETURN_ENABLED = config.getBoolean("AutoPlayDefaultReturnEnabled", true);
+		AUTO_PLAY_MAX_DISTANCE_FROM_START = config.getInt("AutoPlayMaxDistanceFromStart", 600);
+		AUTO_PLAY_MIN_DISTANCE_FROM_START = config.getInt("AutoPlayMinDistanceFromStart", 200);
 	}
 }
