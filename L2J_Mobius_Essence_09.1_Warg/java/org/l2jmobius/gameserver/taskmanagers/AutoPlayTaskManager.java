@@ -92,7 +92,35 @@ public class AutoPlayTaskManager
 				{
 					continue PLAY;
 				}
-				
+
+				// Return mode: check if player is returning to starting location
+				if ((GeneralConfig.AUTO_PLAY_MAX_DISTANCE_FROM_START > 0) && player.getAutoPlaySettings().hasStartLocation() && player.getAutoPlaySettings().isReturningToStart())
+				{
+					final double distanceFromStart = player.calculateDistance2D(player.getAutoPlaySettings().getStartLocation());
+
+					// Determine target distance for arrival check
+					final int targetDistance = (GeneralConfig.AUTO_PLAY_MIN_DISTANCE_FROM_START > 0) ? GeneralConfig.AUTO_PLAY_MIN_DISTANCE_FROM_START : GeneralConfig.AUTO_PLAY_MAX_DISTANCE_FROM_START;
+
+					// Check if player has arrived back at starting area
+					if (distanceFromStart <= targetDistance)
+					{
+						// Arrived! Exit return mode, resume normal hunting
+						player.getAutoPlaySettings().setReturningToStart(false);
+						player.sendMessage("Auto play: Arrived at starting area, resuming hunting...");
+						// Fall through to normal hunting below
+					}
+					else
+					{
+						// Still too far, keep moving back
+						if (!player.isMoving() || (player.getAI().getIntention() != Intention.MOVE_TO))
+						{
+							player.getAI().setIntention(Intention.MOVE_TO, player.getAutoPlaySettings().getStartLocation());
+						}
+						// Skip hunting this cycle - continue returning
+						continue PLAY;
+					}
+				}
+
 				// Next target mode.
 				final int targetMode = player.getAutoPlaySettings().getNextTargetMode();
 				
@@ -129,7 +157,29 @@ public class AutoPlayTaskManager
 								}
 							}
 						}
-						
+
+						// Check distance on monster kill
+						if (creature.isMonster() && creature.isDead() && (GeneralConfig.AUTO_PLAY_MAX_DISTANCE_FROM_START > 0) && player.getAutoPlaySettings().hasStartLocation() && !player.getAutoPlaySettings().isReturningToStart())
+						{
+							// STAGE 3: Update starting point if party assist is active
+							if (player.isPartyAssisting() && (player.getAssistTarget() != null))
+							{
+								final Player assistTarget = player.getAssistTarget();
+								final Location newStartLocation = new Location(assistTarget);
+								player.getAutoPlaySettings().setStartLocation(newStartLocation);
+							}
+
+							final double distanceFromStart = player.calculateDistance2D(player.getAutoPlaySettings().getStartLocation());
+
+							if (distanceFromStart > GeneralConfig.AUTO_PLAY_MAX_DISTANCE_FROM_START)
+							{
+								// Monster killed too far from start - trigger RETURN MODE
+								player.getAutoPlaySettings().setReturningToStart(true);
+								player.getAI().setIntention(Intention.MOVE_TO, player.getAutoPlaySettings().getStartLocation());
+								player.sendMessage("Auto play: Too far from start, returning...");
+							}
+						}
+
 						// Clear target.
 						player.setTarget(null);
 					}
@@ -385,9 +435,16 @@ public class AutoPlayTaskManager
 				return;
 			}
 		}
-		
+
 		player.setAutoPlaying(true);
-		
+
+		// Store starting location if not already set
+		if (!player.getAutoPlaySettings().hasStartLocation())
+		{
+			final Location startLoc = new Location(player);
+			player.getAutoPlaySettings().setStartLocation(startLoc);
+		}
+
 		for (Set<Player> pool : POOLS)
 		{
 			if (pool.size() < POOL_SIZE)
@@ -397,7 +454,7 @@ public class AutoPlayTaskManager
 				return;
 			}
 		}
-		
+
 		final Set<Player> pool = ConcurrentHashMap.newKeySet(POOL_SIZE);
 		player.onActionRequest();
 		pool.add(player);
@@ -426,7 +483,11 @@ public class AutoPlayTaskManager
 				{
 					player.getPet().followOwner();
 				}
-				
+
+				// Clear starting location and return state when auto play stops
+				player.getAutoPlaySettings().clearStartLocation();
+				player.getAutoPlaySettings().setReturningToStart(false);
+
 				IDLE_COUNT.remove(player);
 				return;
 			}

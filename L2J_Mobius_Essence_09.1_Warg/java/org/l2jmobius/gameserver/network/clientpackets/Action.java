@@ -25,11 +25,14 @@ import org.l2jmobius.gameserver.model.World;
 import org.l2jmobius.gameserver.model.WorldObject;
 import org.l2jmobius.gameserver.model.actor.Player;
 import org.l2jmobius.gameserver.model.effects.AbstractEffect;
+import org.l2jmobius.gameserver.model.groups.Party;
 import org.l2jmobius.gameserver.model.skill.AbnormalType;
 import org.l2jmobius.gameserver.model.skill.BuffInfo;
 import org.l2jmobius.gameserver.network.PacketLogger;
 import org.l2jmobius.gameserver.network.SystemMessageId;
 import org.l2jmobius.gameserver.network.serverpackets.ActionFailed;
+import org.l2jmobius.gameserver.network.serverpackets.ExShowScreenMessage;
+import org.l2jmobius.gameserver.taskmanagers.PartyAssistTaskManager;
 
 public class Action extends ClientPacket
 {
@@ -139,7 +142,72 @@ public class Action extends ClientPacket
 		}
 		
 		player.onActionRequest();
-		
+
+		// PARTY ASSIST TOGGLE LOGIC - Double-click on party member within 1.5s to toggle assist mode
+		if ((_actionId == 0) && (obj instanceof Player))
+		{
+			final Player clickedPlayer = (Player) obj;
+			final Party party = player.getParty();
+
+			// Check if clicked player is in the same party (excluding self)
+			if ((party != null) && (clickedPlayer != player) && party.getMembers().contains(clickedPlayer))
+			{
+				// Check if this is a double-click (same member within 1.5 seconds)
+				final boolean isDoubleClick = player.isDoubleClickOnPartyMember(clickedPlayer, 1500);
+
+				if (isDoubleClick)
+				{
+					// Check cooldown to prevent rapid toggling
+					if (!player.canTogglePartyAssist(1000))
+					{
+						player.clearPartyMemberClick();
+						return;
+					}
+
+					final Player currentAssistTarget = player.getAssistTarget();
+
+					// Check if already assisting this player -> TOGGLE OFF
+					if (player.isPartyAssisting() && (currentAssistTarget == clickedPlayer))
+					{
+						// Already assisting this player -> TOGGLE OFF
+						player.setPartyAssisting(false);
+						player.setAssistTarget(null);
+						PartyAssistTaskManager.getInstance().stopAssist(player);
+						player.sendMessage("Party assist mode disabled.");
+
+						// Clear the on-screen assist indicator
+						player.sendPacket(new ExShowScreenMessage("Assist OFF", 3000));
+						player.clearPartyMemberClick();
+						return;
+					}
+					else
+					{
+						// Not assisting OR assisting different player -> TOGGLE ON / SWITCH
+						if (player.isPartyAssisting() && (currentAssistTarget != null))
+						{
+							player.sendMessage("Switching assist from " + currentAssistTarget.getName() + " to " + clickedPlayer.getName());
+						}
+
+						// Enable assist mode for clicked player
+						player.setPartyAssisting(true);
+						player.setAssistTarget(clickedPlayer);
+						PartyAssistTaskManager.getInstance().startAssist(player);
+						player.sendMessage("Now assisting: " + clickedPlayer.getName());
+
+						// Display on-screen assist indicator (5 minutes)
+						player.sendPacket(new ExShowScreenMessage("Assisting: " + clickedPlayer.getName(), 300000));
+						player.clearPartyMemberClick();
+						return;
+					}
+				}
+				else
+				{
+					// First click - record it and let normal action proceed
+					player.recordPartyMemberClick(clickedPlayer);
+				}
+			}
+		}
+
 		switch (_actionId)
 		{
 			case 0:

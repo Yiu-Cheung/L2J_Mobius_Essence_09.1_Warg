@@ -175,6 +175,8 @@ public class GeneralConfig
 	public static boolean AUTO_PLAY_ATTACK_ACTION;
 	public static boolean RESUME_AUTO_PLAY;
 	public static boolean ENABLE_AUTO_ASSIST;
+	public static int AUTO_PLAY_MAX_DISTANCE_FROM_START;
+	public static int AUTO_PLAY_MIN_DISTANCE_FROM_START;
 	public static AbnormalVisualEffect BLUE_TEAM_ABNORMAL_EFFECT;
 	public static AbnormalVisualEffect RED_TEAM_ABNORMAL_EFFECT;
 	public static String SUBJUGATION_TOPIC_BODY;
@@ -342,6 +344,8 @@ public class GeneralConfig
 		AUTO_PLAY_ATTACK_ACTION = config.getBoolean("AutoPlayAttackAction", true);
 		RESUME_AUTO_PLAY = config.getBoolean("ResumeAutoPlay", false);
 		ENABLE_AUTO_ASSIST = config.getBoolean("AssistLeader", false);
+		AUTO_PLAY_MAX_DISTANCE_FROM_START = config.getInt("AutoPlayMaxDistanceFromStart", 0);
+		AUTO_PLAY_MIN_DISTANCE_FROM_START = config.getInt("AutoPlayMinDistanceFromStart", 0);
 		BLUE_TEAM_ABNORMAL_EFFECT = null;
 		final String blueTeamAve = config.getString("BlueTeamAbnormalEffect", "").trim();
 		if (!blueTeamAve.isEmpty())

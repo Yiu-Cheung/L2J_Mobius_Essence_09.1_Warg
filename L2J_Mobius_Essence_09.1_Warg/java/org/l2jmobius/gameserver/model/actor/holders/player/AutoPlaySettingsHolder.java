@@ -23,6 +23,8 @@ package org.l2jmobius.gameserver.model.actor.holders.player;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.l2jmobius.gameserver.model.Location;
+
 /**
  * @author Mobius
  */
@@ -35,7 +37,9 @@ public class AutoPlaySettingsHolder
 	private final AtomicBoolean _respectfulHunting = new AtomicBoolean();
 	private final AtomicInteger _autoPotionPercent = new AtomicInteger();
 	private final AtomicInteger _autoPetPotionPercent = new AtomicInteger();
-	
+	private volatile Location _startLocation = null;
+	private final AtomicBoolean _returningToStart = new AtomicBoolean();
+
 	public AutoPlaySettingsHolder()
 	{
 	}
@@ -108,5 +112,35 @@ public class AutoPlaySettingsHolder
 	public void setAutoPetPotionPercent(int value)
 	{
 		_autoPetPotionPercent.set(value);
+	}
+
+	public void setStartLocation(Location location)
+	{
+		_startLocation = location;
+	}
+
+	public Location getStartLocation()
+	{
+		return _startLocation;
+	}
+
+	public boolean hasStartLocation()
+	{
+		return _startLocation != null;
+	}
+
+	public void clearStartLocation()
+	{
+		_startLocation = null;
+	}
+
+	public void setReturningToStart(boolean returning)
+	{
+		_returningToStart.set(returning);
+	}
+
+	public boolean isReturningToStart()
+	{
+		return _returningToStart.get();
 	}
 }

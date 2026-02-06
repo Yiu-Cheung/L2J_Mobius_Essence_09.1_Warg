@@ -474,6 +474,7 @@ import org.l2jmobius.gameserver.taskmanagers.AutoUseTaskManager;
 import org.l2jmobius.gameserver.taskmanagers.DecayTaskManager;
 import org.l2jmobius.gameserver.taskmanagers.GameTimeTaskManager;
 import org.l2jmobius.gameserver.taskmanagers.ItemsAutoDestroyTaskManager;
+import org.l2jmobius.gameserver.taskmanagers.PartyAssistTaskManager;
 import org.l2jmobius.gameserver.taskmanagers.PlayerAutoSaveTaskManager;
 import org.l2jmobius.gameserver.taskmanagers.PvpFlagTaskManager;
 import org.l2jmobius.gameserver.util.Broadcast;
@@ -1072,7 +1073,14 @@ public class Player extends Playable
 	private final AutoUseSettingsHolder _autoUseSettings = new AutoUseSettingsHolder();
 	private final AtomicBoolean _autoPlaying = new AtomicBoolean();
 	private boolean _resumedAutoPlay = false;
-	
+
+	// Party assist mode
+	private volatile Player _assistTarget = null;
+	private final AtomicBoolean _partyAssistMode = new AtomicBoolean();
+	private volatile long _lastAssistToggleTime = 0;
+	private volatile Player _lastClickedPartyMember = null;
+	private volatile long _lastPartyMemberClickTime = 0;
+
 	private ScheduledFuture<?> _timedHuntingZoneTask = null;
 	
 	private PlayerRandomCraft _randomCraft = null;
@@ -5825,10 +5833,16 @@ public class Player extends Playable
 		{
 			DecayTaskManager.getInstance().add(this);
 		}
-		
+
+		// Stop party assist if active
+		if (isPartyAssisting())
+		{
+			PartyAssistTaskManager.getInstance().stopAssist(this);
+		}
+
 		return true;
 	}
-	
+
 	public void addDamageTaken(Creature attacker, int skillId, double damage, boolean isDOT, boolean reflect)
 	{
 		if (attacker == this)
@@ -7441,6 +7455,12 @@ public class Player extends Playable
 	 */
 	public void leaveParty()
 	{
+		// Stop party assist when leaving party
+		if (isPartyAssisting())
+		{
+			PartyAssistTaskManager.getInstance().stopAssist(this);
+		}
+
 		if (isInParty())
 		{
 			_party.removePartyMember(this, PartyMessageType.DISCONNECTED);
@@ -12724,11 +12744,17 @@ public class Player extends Playable
 	@Override
 	public boolean deleteMe()
 	{
+		// Stop party assist
+		if (isPartyAssisting())
+		{
+			PartyAssistTaskManager.getInstance().stopAssist(this);
+		}
+
 		if (EventDispatcher.getInstance().hasListener(EventType.ON_PLAYER_LOGOUT, this))
 		{
 			EventDispatcher.getInstance().notifyEventAsync(new OnPlayerLogout(this), this);
 		}
-		
+
 		if (getReputation() < 0)
 		{
 			World.getInstance().removePkPlayer(this);
@@ -18537,5 +18563,72 @@ public class Player extends Playable
 	public void incrementAdenLabTranscendLevel(byte bossId)
 	{
 		_adenLabCurrentTranscendLevel.computeIfAbsent(bossId, k -> new AtomicInteger()).getAndIncrement();
+	}
+
+	// Party assist methods
+	public Player getAssistTarget()
+	{
+		return _assistTarget;
+	}
+
+	public void setAssistTarget(Player target)
+	{
+		_assistTarget = target;
+	}
+
+	public boolean isPartyAssisting()
+	{
+		return _partyAssistMode.get();
+	}
+
+	public void setPartyAssisting(boolean value)
+	{
+		_partyAssistMode.set(value);
+		_lastAssistToggleTime = System.currentTimeMillis();
+	}
+
+	/**
+	 * Checks if party assist toggle is allowed (prevents spam toggling).
+	 * @param cooldownMs minimum milliseconds between toggles
+	 * @return true if enough time has passed since last toggle
+	 */
+	public boolean canTogglePartyAssist(long cooldownMs)
+	{
+		return (System.currentTimeMillis() - _lastAssistToggleTime) >= cooldownMs;
+	}
+
+	/**
+	 * Records a party member click for double-click detection.
+	 * @param member the party member that was clicked
+	 */
+	public void recordPartyMemberClick(Player member)
+	{
+		_lastClickedPartyMember = member;
+		_lastPartyMemberClickTime = System.currentTimeMillis();
+	}
+
+	/**
+	 * Checks if this is a double-click on the same party member within the time window.
+	 * @param member the party member being clicked
+	 * @param maxDelayMs maximum milliseconds between clicks to count as double-click
+	 * @return true if this is a double-click on the same member
+	 */
+	public boolean isDoubleClickOnPartyMember(Player member, long maxDelayMs)
+	{
+		if (_lastClickedPartyMember == member)
+		{
+			final long timeSinceLastClick = System.currentTimeMillis() - _lastPartyMemberClickTime;
+			return timeSinceLastClick <= maxDelayMs;
+		}
+		return false;
+	}
+
+	/**
+	 * Clears the party member click tracking.
+	 */
+	public void clearPartyMemberClick()
+	{
+		_lastClickedPartyMember = null;
+		_lastPartyMemberClickTime = 0;
 	}
 }
